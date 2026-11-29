@@ -238,12 +238,13 @@ async function loadBoard() {
 document.querySelector('#auth-switch').addEventListener('click', () => showAuth(authMode === 'signup' ? 'signin' : 'signup'));
 document.querySelector('#auth-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const formData = new FormData(event.currentTarget);
+  const authForm = event.currentTarget;
+  const formData = new FormData(authForm);
   const button = document.querySelector('#auth-submit');
   button.disabled = true; button.textContent = 'Please wait…'; document.querySelector('#auth-error').textContent = '';
   try {
     await api(`/api/auth/${authMode}`, { method: 'POST', body: JSON.stringify(Object.fromEntries(formData)) });
-    event.currentTarget.reset(); await loadBoard();
+    authForm.reset(); await loadBoard();
   } catch (error) { document.querySelector('#auth-error').textContent = error.message; }
   finally { button.disabled = false; button.textContent = authMode === 'signup' ? 'Create account' : 'Sign in'; }
 });
