@@ -5,3 +5,8 @@ data/
 # Local dependencies and logs
 node_modules/
 npm-debug.log*
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.cloudflare/
+.wrangler/

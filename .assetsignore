@@ -1,0 +1,16 @@
+.git/
+.wrangler/
+.cloudflare/
+data/
+node_modules/
+migrations/
+server.js
+worker.js
+.dev.vars*
+package.json
+package-lock.json
+README.md
+.gitignore
+.assetsignore
+cloudflare.config.ts
+wrangler.config.ts

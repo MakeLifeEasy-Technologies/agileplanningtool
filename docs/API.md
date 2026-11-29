@@ -2,7 +2,21 @@
 
 The app exposes a small JSON API from the same server that serves the board UI. By default, run `npm start` and use `http://localhost:3000`.
 
-The profile name and role are local board settings; they identify the author shown on new comments. All board data is stored in `data/board.json` in the project directory (or in the directory set by `AGILE_DATA_DIR`). No authentication is configured; this API is intended for local use.
+The local Node server stores board data in `data/board.json` (or `AGILE_DATA_DIR`) and does not require authentication. The deployed Worker stores accounts, sessions, settings, columns, tickets, and comments in Cloudflare D1. All registered accounts currently share one board; each account has its own profile.
+
+## Authentication (Cloudflare deployment)
+
+All authentication endpoints accept and return JSON. The browser receives an HttpOnly, SameSite=Strict session cookie; the raw session token is not returned in JSON. Passwords require 12-128 characters and are stored as salted chained PBKDF2-SHA-256 hashes (six 100,000-iteration rounds to fit Workers WebCrypto limits). Sessions expire after 30 days.
+
+`POST /api/auth/signup` with `{"name":"Ada Lovelace","email":"ada@example.com","password":"at-least-12-characters"}` creates an account and signs it in. Returns the user object and sets the session cookie. Signup is open to visitors.
+
+`POST /api/auth/signin` with `{"email":"ada@example.com","password":"..."}` signs in and sets the session cookie.
+
+`GET /api/auth/session` returns `{"authenticated":true,"user":{"id":"...","email":"...","name":"...","role":"..."}}` or `{"authenticated":false,"user":null}`.
+
+`POST /api/auth/signout` revokes the current session and clears the cookie.
+
+All board and ticket endpoints below require a valid session on Cloudflare (401 otherwise). Send browser requests with same-origin credentials. For command-line use, retain the session cookie from signin, then pass it with `-b cookies.txt` and `-c cookies.txt` to curl.
 
 ## Endpoints
 
@@ -91,7 +105,7 @@ Returns the updated issue, or `404 Not Found` if the ID does not exist.
 
 `POST /api/issues/{issueId}/comments`
 
-Send `{ "text": "Comment text", "author": "Optional name" }`. The author defaults to the local profile name. Returns the saved comment with its ID and UTC timestamp.
+Send `{ "text": "Comment text" }`. On Cloudflare, the author is always the signed-in account name. Local mode also accepts an optional `author`. Returns the saved comment with its ID and UTC timestamp.
 
 ### Delete an issue
 

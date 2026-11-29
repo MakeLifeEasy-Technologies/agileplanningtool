@@ -15,7 +15,7 @@ const groupSelect = document.querySelector('#group-select');
 let activeIssueId = null;
 
 async function api(url, options = {}) {
-  const response = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+  const response = await fetch(url, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...options });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || 'Something went wrong.');
   return data;
@@ -42,6 +42,8 @@ function render() {
   document.querySelector('#board-title').textContent = boardData.project.name;
   document.querySelector('#project-description').textContent = boardData.project.description;
   document.querySelector('#project-key').textContent = boardData.project.key;
+  document.querySelector('.storage-note b').textContent = `Saved to ${boardData.storage || 'Local file'}`;
+  document.querySelector('.storage-note small').textContent = boardData.storage === 'Cloudflare D1' ? 'Cloudflare database' : 'This device';
   const profile=boardData.profile||{name:'',role:''};
   document.querySelector('[data-profile-name]').textContent=profile.name||'Your name';
   document.querySelector('[data-profile-role]').textContent=profile.role||'Add your role';
@@ -214,4 +216,49 @@ document.querySelector('#clear-filters').addEventListener('click', () => { prior
 document.querySelector('#share-button').addEventListener('click', async () => { try { await navigator.clipboard.writeText(location.href); showToast('Board link copied'); } catch { showToast('Board is available on this device'); } });
 document.querySelector('#issue-type').addEventListener('change', event => { document.querySelector('.issue-type-label').innerHTML = `${escapeHtml(event.target.value).toUpperCase()} <span class="label-line"></span>`; });
 
-api('/api/board').then(data => { boardData = data; render(); }).catch(() => { boardEl.innerHTML = '<p>Could not load the board. Start the app with <code>npm start</code>.</p>'; });
+const authScreen = document.querySelector('#auth-screen');
+const appShell = document.querySelector('.app-shell');
+let authMode = 'signin';
+function showAuth(mode = authMode, message = '') {
+  authMode = mode; boardData = null; authScreen.hidden = false; appShell.hidden = true;
+  document.querySelector('#auth-title').textContent = mode === 'signup' ? 'Create your account' : 'Welcome back';
+  document.querySelector('#auth-subtitle').textContent = mode === 'signup' ? 'Set up your account to access the board.' : 'Sign in to continue to your board.';
+  document.querySelector('#auth-name-row').hidden = mode !== 'signup';
+  document.querySelector('#auth-name-row input').required = mode === 'signup';
+  document.querySelector('#auth-hint').hidden = mode !== 'signup';
+  document.querySelector('#auth-form [name="password"]').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  document.querySelector('#auth-submit').textContent = mode === 'signup' ? 'Create account' : 'Sign in';
+  document.querySelector('#auth-switch').textContent = mode === 'signup' ? 'Already have an account? Sign in' : 'Need an account? Sign up';
+  document.querySelector('#auth-error').textContent = message;
+}
+async function loadBoard() {
+  try { boardData = await api('/api/board'); authScreen.hidden = true; appShell.hidden = false; render(); }
+  catch (error) { if (error.message.includes('Sign in')) showAuth('signin'); else boardEl.innerHTML = `<p>${escapeHtml(error.message)}. Check the API configuration and try again.</p>`; }
+}
+document.querySelector('#auth-switch').addEventListener('click', () => showAuth(authMode === 'signup' ? 'signin' : 'signup'));
+document.querySelector('#auth-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const formData = new FormData(event.currentTarget);
+  const button = document.querySelector('#auth-submit');
+  button.disabled = true; button.textContent = 'Please wait…'; document.querySelector('#auth-error').textContent = '';
+  try {
+    await api(`/api/auth/${authMode}`, { method: 'POST', body: JSON.stringify(Object.fromEntries(formData)) });
+    event.currentTarget.reset(); await loadBoard();
+  } catch (error) { document.querySelector('#auth-error').textContent = error.message; }
+  finally { button.disabled = false; button.textContent = authMode === 'signup' ? 'Create account' : 'Sign in'; }
+});
+document.querySelector('#signout-button').addEventListener('click', async () => {
+  try { await api('/api/auth/signout', { method: 'POST' }); showAuth('signin'); }
+  catch (error) { showToast(error.message); }
+});
+async function boot() {
+  try {
+    const response = await fetch('/api/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+    if (response.status === 404) { await loadBoard(); return; } // Local JSON server does not require accounts.
+    if (!response.ok) throw new Error('Could not check your sign-in session.');
+    const session = await response.json();
+    document.querySelector('#signout-button').hidden = false;
+    if (!session.authenticated) showAuth('signin'); else await loadBoard();
+  } catch (error) { boardEl.innerHTML = `<p>${escapeHtml(error.message)}</p>`; }
+}
+boot();

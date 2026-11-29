@@ -25,12 +25,13 @@ const seed = {
 async function loadBoard() {
   await mkdir(dataDir, { recursive: true });
   if (!existsSync(dataFile)) await writeFile(dataFile, JSON.stringify(seed, null, 2));
-  try { const board = JSON.parse(await readFile(dataFile, 'utf8')); board.profile ||= structuredClone(seed.profile); board.issues ||= []; board.columns ||= structuredClone(seed.columns); board.nextIssue ||= 1; return board; }
-  catch { return structuredClone(seed); }
+  try { const board = JSON.parse(await readFile(dataFile, 'utf8')); board.profile ||= structuredClone(seed.profile); board.issues ||= []; board.columns ||= structuredClone(seed.columns); board.nextIssue ||= 1; board.storage = 'Local file'; return board; }
+  catch { const board = structuredClone(seed); board.storage = 'Local file'; return board; }
 }
 let saveQueue = Promise.resolve();
 function saveBoard(board) {
-  const snapshot = JSON.stringify(board, null, 2);
+  const { storage: _storage, ...persistedBoard } = board;
+  const snapshot = JSON.stringify(persistedBoard, null, 2);
   saveQueue = saveQueue.catch(() => {}).then(async () => {
     const tempFile = `${dataFile}.tmp`;
     await writeFile(tempFile, snapshot);

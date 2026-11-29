@@ -1,0 +1,1 @@
+Apply these migrations in order to the D1 database bound as `DB` before the first deployment. The initial migration creates the empty project, default workflow columns, and ticket/comment tables; it does not add demo tickets.
