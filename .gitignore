@@ -1,0 +1,7 @@
+# Local tracker data and interrupted atomic writes
+data/
+*.tmp
+
+# Local dependencies and logs
+node_modules/
+npm-debug.log*
